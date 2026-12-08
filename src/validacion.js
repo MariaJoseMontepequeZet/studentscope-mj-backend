@@ -73,6 +73,24 @@ export function validarRegistro(cuerpo = {}) {
   };
 }
 
+export function validarCuentaNueva(cuerpo = {}) {
+  const rol = cuerpo.rol === undefined ? 'usuario' : cuerpo.rol;
+  const campos = reunir({
+    nombre: errorNombre(cuerpo.nombre),
+    email: errorEmail(cuerpo.email),
+    password: errorPassword(cuerpo.password),
+    rol: ROLES.includes(rol) ? null : 'El rol no es válido'
+  });
+  if (Object.keys(campos).length > 0) fallar(campos);
+
+  return {
+    nombre: cuerpo.nombre.trim(),
+    email: normalizarEmail(cuerpo.email),
+    password: cuerpo.password,
+    rol
+  };
+}
+
 export function validarLogin(cuerpo = {}) {
   const email = normalizarEmail(cuerpo.email);
   if (!email || typeof cuerpo.password !== 'string' || cuerpo.password.length === 0) {
