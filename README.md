@@ -166,6 +166,7 @@ Pensada para incrustar la aplicación en un portafolio sin pedir registro. Se ac
 | Método | Ruta | Acceso | Descripción |
 | :--- | :--- | :--- | :--- |
 | GET | `/api/health` | Público | Estado de la API y de la base de datos (`200` o `503`). |
+| GET | `/api/config` | Público | Si el registro está abierto y si hay demo. |
 | POST | `/api/auth/registro` | Público | Crea una cuenta con rol `usuario` e inicia sesión. |
 | POST | `/api/auth/login` | Público | Inicia sesión. |
 | POST | `/api/auth/logout` | Público | Cierra la sesión. |
@@ -182,6 +183,7 @@ Pensada para incrustar la aplicación en un portafolio sin pedir registro. Se ac
 | GET | `/api/resumen` | Sesión | Totales, activos, progreso promedio y estudiantes por ciudad. Solo números agregados, sin datos personales. |
 | GET | `/api/reportes` | Administrador | Ingresos, completados, retención, estudiantes por plan, rangos de progreso y Top 10. |
 | GET | `/api/usuarios` | Administrador | Lista las cuentas. |
+| POST | `/api/usuarios` | Administrador | Crea una cuenta, como usuario o administrador. |
 | PATCH | `/api/usuarios/:id` | Administrador | Edita nombre, correo, rol o restablece la contraseña. |
 | DELETE | `/api/usuarios/:id` | Administrador | Elimina una cuenta. |
 
@@ -366,3 +368,9 @@ El workflow copia el código a la carpeta del servidor y ejecuta `desplegar.sh a
 ### Clave local de Power BI en .gitignore
 * `docs/automatizacion/power-bi/clave-local.txt` pasa a `.gitignore`. Antes solo la protegía una exclusión local de toda la carpeta `docs/`, que además ocultaba cualquier documento nuevo en `git status`.
 * Una prueba vigila que la clave siga en `.gitignore`.
+
+### Registro cerrado y alta de cuentas por el administrador
+* Nueva variable `REGISTRO_ABIERTO` (por defecto `true`). Con `false`, `POST /api/auth/registro` responde `403 REGISTRO_CERRADO` y las cuentas las crea un administrador. Recomendado en las instalaciones de clientes.
+* Nuevo `POST /api/usuarios` para que un administrador cree cuentas, como usuario o administrador, con las mismas reglas que el registro.
+* Nuevo `GET /api/config`, público, para que la interfaz sepa si mostrar el registro y la demo.
+

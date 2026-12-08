@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { emitirCookie, requiereAdministrador } from '../middleware/sesion.js';
 import { firmarToken } from '../seguridad/token.js';
-import { validarCambiosAdmin, validarIdUsuario } from '../validacion.js';
+import { validarCambiosAdmin, validarCuentaNueva, validarIdUsuario } from '../validacion.js';
 
 export function crearRutasUsuarios({ servicio, requiereSesion, config }) {
   const rutas = Router();
@@ -9,6 +9,11 @@ export function crearRutasUsuarios({ servicio, requiereSesion, config }) {
 
   rutas.get('/', async (req, res) => {
     res.json({ usuarios: await servicio.listar() });
+  });
+
+  rutas.post('/', async (req, res) => {
+    const usuario = await servicio.crearComoAdministrador(validarCuentaNueva(req.body));
+    res.status(201).json({ usuario });
   });
 
   rutas.patch('/:id', async (req, res) => {

@@ -20,6 +20,7 @@ Referencia de cada endpoint. La colección de Postman con casos felices y de err
 | 401 | `CREDENCIALES_INVALIDAS` | Correo o contraseña incorrectos. |
 | 403 | `SIN_PERMISO` | La cuenta no tiene permiso para esa acción. |
 | 403 | `ORIGEN_NO_PERMITIDO` | El `Origin` no coincide con el sitio. |
+| 403 | `REGISTRO_CERRADO` | El registro está cerrado (`REGISTRO_ABIERTO=false`): las cuentas las crea un administrador. |
 | 404 | `NO_ENCONTRADO` | La ruta no existe. |
 | 404 | `ESTUDIANTE_NO_ENCONTRADO` | El estudiante no existe. |
 | 404 | `USUARIO_NO_ENCONTRADO` | La cuenta no existe. |
@@ -39,10 +40,13 @@ Referencia de cada endpoint. La colección de Postman con casos felices y de err
 ### `GET /api/health`
 Público. `200 { "estado": "ok" }` si la base responde; `503` si no.
 
+### `GET /api/config`
+Público. `200 { "registroAbierto": true, "demoHabilitada": false }`: lo que la interfaz necesita saber antes de iniciar sesión.
+
 ## Autenticación
 
 ### `POST /api/auth/registro`
-Público. Crea una cuenta con rol `usuario` e inicia sesión.
+Público. Crea una cuenta con rol `usuario` e inicia sesión. Con `REGISTRO_ABIERTO=false` responde `403 REGISTRO_CERRADO`.
 
 | Campo | Regla |
 | :--- | :--- |
@@ -137,6 +141,9 @@ Solo administrador. La demo y las cuentas normales reciben `403 SIN_PERMISO`.
 
 ### `GET /api/usuarios`
 `200 { "usuarios": [...] }` sin contraseñas.
+
+### `POST /api/usuarios`
+Crea una cuenta. Cuerpo con `nombre`, `email` y `password` (mismas reglas que el registro) y `rol` opcional (`usuario` o `administrador`, por defecto `usuario`). `201 { "usuario": {...} }`. Errores: `400 DATOS_INVALIDOS`, `409 EMAIL_DUPLICADO`.
 
 ### `PATCH /api/usuarios/:id`
 Cuerpo con cualquiera de `nombre`, `email`, `rol` (`usuario` o `administrador`) y `password` (restablece la contraseña y cierra las sesiones de esa cuenta). `200 { "usuario": {...} }`. Errores: `400`, `404 USUARIO_NO_ENCONTRADO`, `409 EMAIL_DUPLICADO`, `409 ULTIMO_ADMINISTRADOR`.

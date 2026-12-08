@@ -51,6 +51,11 @@ export function crearServicioCuentas({ repositorio, config }) {
       return aPublico(usuario);
     },
 
+    async crearComoAdministrador({ nombre, email, password, rol }) {
+      const usuario = await repositorio.crear({ nombre, email, passwordHash: await hashear(password), rol });
+      return aPublico(usuario);
+    },
+
     async iniciarSesion({ email, password }) {
       const usuario = await repositorio.buscarPorEmail(email);
       if (!usuario) {
