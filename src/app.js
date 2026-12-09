@@ -47,6 +47,11 @@ export function crearApp({
     res.status(sano ? 200 : 503).json({ estado: sano ? 'ok' : 'degradado' });
   });
 
+  // Lo que la interfaz necesita saber antes de iniciar sesión
+  app.get('/api/config', (req, res) => {
+    res.json({ registroAbierto: config.registroAbierto, demoHabilitada: config.demoHabilitada });
+  });
+
   app.use('/api/auth', crearRutasAuth({ servicio, requiereSesion, limiteLogin, config }));
   app.use('/api/usuarios', crearRutasUsuarios({ servicio, requiereSesion, config }));
   app.use('/api/estudiantes', crearRutasEstudiantes({ servicio: servicioEstudiantes, requiereSesion, ahora, config, clienteRiesgo }));

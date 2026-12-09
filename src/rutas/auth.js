@@ -13,6 +13,9 @@ export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, config }
   }
 
   rutas.post('/registro', async (req, res) => {
+    if (!config.registroAbierto) {
+      throw new ErrorApi(403, 'REGISTRO_CERRADO', 'Las cuentas nuevas las crea un administrador');
+    }
     const usuario = await servicio.registrar(validarRegistro(req.body));
     abrirSesion(res, usuario);
     res.status(201).json({ usuario });
