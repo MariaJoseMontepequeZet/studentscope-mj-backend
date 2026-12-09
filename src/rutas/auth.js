@@ -5,11 +5,12 @@ import { aPublico } from '../servicios/cuentas.js';
 import { firmarToken } from '../seguridad/token.js';
 import { validarCambiosPerfil, validarLogin, validarRegistro } from '../validacion.js';
 
-// IP del visitante. Detras de un proxy la del socket es la del proxy: el operador indica en
+// IP del visitante, o null si no se sabe con certeza. Detras de un proxy la del socket es la del
+// proxy y seria la misma para todos: por eso solo se usa si el operador indica en
 // CABECERA_IP_CLIENTE la cabecera de confianza (por ejemplo cf-connecting-ip).
 export function ipDe(req, config) {
-  const cabecera = config.cabeceraIpCliente ? req.get(config.cabeceraIpCliente) : null;
-  return (cabecera?.trim() || req.socket.remoteAddress || 'desconocida').slice(0, 64);
+  if (!config.cabeceraIpCliente) return null;
+  return (req.get(config.cabeceraIpCliente)?.trim() || req.socket.remoteAddress || 'desconocida').slice(0, 64);
 }
 
 export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, limiteLoginIp, limiteLoginCuenta, config }) {
@@ -32,9 +33,9 @@ export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, limiteLo
     const { email, password } = validarLogin(req.body);
 
     const ip = ipDe(req, config);
-    const clavePar = `${email}|${ip}`;
+    const clavePar = ip ? `${email}|${ip}` : email;
 
-    if (limiteLoginIp.bloqueado(ip) || limiteLoginCuenta.bloqueado(email) || limiteLogin.bloqueado(clavePar)) {
+    if ((ip !== null && limiteLoginIp.bloqueado(ip)) || limiteLoginCuenta.bloqueado(email) || limiteLogin.bloqueado(clavePar)) {
       throw new ErrorApi(
         429,
         'DEMASIADOS_INTENTOS',
@@ -50,7 +51,7 @@ export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, limiteLo
     } catch (error) {
       if (error instanceof ErrorApi && error.codigo === 'CREDENCIALES_INVALIDAS') {
         limiteLogin.registrarFallo(clavePar);
-        limiteLoginIp.registrarFallo(ip);
+        if (ip !== null) limiteLoginIp.registrarFallo(ip);
         limiteLoginCuenta.registrarFallo(email);
       }
       throw error;

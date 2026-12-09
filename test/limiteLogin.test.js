@@ -67,4 +67,11 @@ describe('limite de login sin cabecera de IP configurada', () => {
 
     assert.equal((await entrar(entorno, 'ana@correo.com', '10.9.9.9')).estado, 429);
   });
+
+  test('sin cabecera, los fallos de uno no bloquean el login de los demas', async () => {
+    await crearCliente(entorno.base).post('/api/auth/registro', { ...REGISTRO, email: 'otra@correo.com' });
+    for (let i = 0; i < 40; i += 1) await fallar(entorno, `nadie${i}@correo.com`, '10.1.1.1');
+
+    assert.equal((await entrar(entorno, 'otra@correo.com', '10.1.1.1')).estado, 200);
+  });
 });

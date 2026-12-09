@@ -86,7 +86,7 @@ Node no lee el `.env` por sí solo: los scripts `start:local` y `dev` lo cargan 
 | `RIESGO_URL` | No | Dirección del servicio de riesgo de abandono (por ejemplo `http://riesgo:8000`). Sin ella, `GET /api/estudiantes/:id/riesgo` responde `503`. |
 | `SEMBRAR_EJEMPLO` | No | Con `true`, al iniciar carga 35 estudiantes de ejemplo si la tabla de estudiantes está vacía. Por defecto `false`. |
 | `REGISTRO_ABIERTO` | No | Con `false`, nadie crea su propia cuenta: las crea un administrador. Por defecto `true`. |
-| `CABECERA_IP_CLIENTE` | No | Cabecera con la IP real del visitante detrás de un proxy (en Cloudflare, `cf-connecting-ip`). Úsala solo si el proxy la fija siempre y el puerto de la API no es accesible directamente. Sin ella se usa la IP de la conexión. |
+| `CABECERA_IP_CLIENTE` | No | Cabecera con la IP real del visitante detrás de un proxy (en Cloudflare, `cf-connecting-ip`). Úsala solo si el proxy la fija siempre y el puerto de la API no es accesible directamente. Sin ella no se aplica el límite por IP (detrás de un proxy sería el mismo para todos) y quedan los límites por correo. |
 | `LOGIN_MAX_POR_IP` | No | Inicios de sesión fallidos permitidos por IP cada 15 minutos. Por defecto `30`. |
 | `LOGIN_MAX_POR_CUENTA` | No | Fallos permitidos por correo desde cualquier IP cada 15 minutos. Por defecto `50`. |
 | `PORT` | No | Puerto de la API. Por defecto `3100`. |
@@ -380,5 +380,5 @@ El workflow copia el código a la carpeta del servidor y ejecuta `desplegar.sh a
 ### Límite de intentos de login por IP
 * El bloqueo ya no es solo por correo. Hay tres límites en ventanas de 15 minutos: 10 fallos por combinación de correo e IP, `LOGIN_MAX_POR_IP` (30) por IP y `LOGIN_MAX_POR_CUENTA` (50) por correo desde cualquier IP.
 * Así un tercero que falla a propósito solo se bloquea a sí mismo y no a la dueña de la cuenta, y la fuerza bruta repartida entre muchas IPs sigue topada por el límite de la cuenta.
-* Nueva variable `CABECERA_IP_CLIENTE`: detrás de Cloudflare y Caddy la IP del socket es la del proxy, así que el operador indica la cabecera de confianza. Sin configurarla, una cabecera inventada por el visitante no cuenta.
+* Nueva variable `CABECERA_IP_CLIENTE`: detrás de Cloudflare y Caddy la IP del socket es la del proxy, así que el operador indica la cabecera de confianza. Sin configurarla, el límite por IP no se aplica, para que los fallos de una persona no bloqueen a todos detrás del proxy, y una cabecera inventada por el visitante no cuenta.
 * Las pruebas se comprobaron una por una quitando cada límite: cada una falla cuando falta el suyo.
