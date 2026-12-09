@@ -5,7 +5,14 @@ import { aPublico } from '../servicios/cuentas.js';
 import { firmarToken } from '../seguridad/token.js';
 import { validarCambiosPerfil, validarLogin, validarRegistro } from '../validacion.js';
 
-export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, config }) {
+// IP del visitante. Detras de un proxy la del socket es la del proxy: el operador indica en
+// CABECERA_IP_CLIENTE la cabecera de confianza (por ejemplo cf-connecting-ip).
+export function ipDe(req, config) {
+  const cabecera = config.cabeceraIpCliente ? req.get(config.cabeceraIpCliente) : null;
+  return (cabecera?.trim() || req.socket.remoteAddress || 'desconocida').slice(0, 64);
+}
+
+export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, limiteLoginIp, limiteLoginCuenta, config }) {
   const rutas = Router();
 
   function abrirSesion(res, usuario) {
@@ -24,7 +31,10 @@ export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, config }
   rutas.post('/login', async (req, res) => {
     const { email, password } = validarLogin(req.body);
 
-    if (limiteLogin.bloqueado(email)) {
+    const ip = ipDe(req, config);
+    const clavePar = `${email}|${ip}`;
+
+    if (limiteLoginIp.bloqueado(ip) || limiteLoginCuenta.bloqueado(email) || limiteLogin.bloqueado(clavePar)) {
       throw new ErrorApi(
         429,
         'DEMASIADOS_INTENTOS',
@@ -34,12 +44,14 @@ export function crearRutasAuth({ servicio, requiereSesion, limiteLogin, config }
 
     try {
       const usuario = await servicio.iniciarSesion({ email, password });
-      limiteLogin.limpiar(email);
+      limiteLogin.limpiar(clavePar);
       abrirSesion(res, usuario);
       res.json({ usuario });
     } catch (error) {
       if (error instanceof ErrorApi && error.codigo === 'CREDENCIALES_INVALIDAS') {
-        limiteLogin.registrarFallo(email);
+        limiteLogin.registrarFallo(clavePar);
+        limiteLoginIp.registrarFallo(ip);
+        limiteLoginCuenta.registrarFallo(email);
       }
       throw error;
     }
