@@ -85,6 +85,10 @@ Node no lee el `.env` por sí solo: los scripts `start:local` y `dev` lo cargan 
 | `DEMO_MAX_ESTUDIANTES` | No | Tope de estudiantes que puede crear la cuenta de demo. Por defecto 100. |
 | `RIESGO_URL` | No | Dirección del servicio de riesgo de abandono (por ejemplo `http://riesgo:8000`). Sin ella, `GET /api/estudiantes/:id/riesgo` responde `503`. |
 | `SEMBRAR_EJEMPLO` | No | Con `true`, al iniciar carga 35 estudiantes de ejemplo si la tabla de estudiantes está vacía. Por defecto `false`. |
+| `REGISTRO_ABIERTO` | No | Con `false`, nadie crea su propia cuenta: las crea un administrador. Por defecto `true`. |
+| `CABECERA_IP_CLIENTE` | No | Cabecera con la IP real del visitante detrás de un proxy (en Cloudflare, `cf-connecting-ip`). Úsala solo si el proxy la fija siempre y el puerto de la API no es accesible directamente. Sin ella no se aplica el límite por IP (detrás de un proxy sería el mismo para todos) y quedan los límites por correo. |
+| `LOGIN_MAX_POR_IP` | No | Inicios de sesión fallidos permitidos por IP cada 15 minutos. Por defecto `30`. |
+| `LOGIN_MAX_POR_CUENTA` | No | Fallos permitidos por correo desde cualquier IP cada 15 minutos. Por defecto `50`. |
 | `PORT` | No | Puerto de la API. Por defecto `3100`. |
 | `NODE_ENV` | No | Con `production` la cookie de sesión lleva el atributo `Secure`. |
 | `SESION_HORAS` | No | Duración de la sesión. Por defecto `8`. |
@@ -146,7 +150,7 @@ Hay dos roles que se pueden asignar, `usuario` y `administrador`, y un tercero i
 * Las contraseñas se guardan con bcrypt; nunca en texto plano. Deben tener entre 8 y 72 caracteres, con letras y números.
 * La sesión es un JWT firmado (HS256) en una cookie `HttpOnly` y `SameSite=Strict`, con `Secure` en producción. El navegador no puede leerla desde JavaScript.
 * Las peticiones que cambian datos se rechazan si el encabezado `Origin` no coincide con el sitio.
-* El inicio de sesión responde igual con un correo inexistente que con una contraseña incorrecta, y bloquea un correo durante 15 minutos tras 10 intentos fallidos. Este límite se guarda en memoria del proceso.
+* El inicio de sesión responde igual con un correo inexistente que con una contraseña incorrecta, y limita los intentos fallidos durante 15 minutos: 10 por combinación de correo e IP, 30 por IP y 50 por correo desde cualquier IP. Estos límites se guardan en memoria del proceso.
 * Las respuestas de la API no se guardan en caché y los errores inesperados no revelan detalles internos.
 
 ## Demo pública
@@ -342,7 +346,6 @@ El workflow copia el código a la carpeta del servidor y ejecuta `desplegar.sh a
 * Una sesión emitida antes de ese cambio deja de servir. Cuando alguien cambia su contraseña, o un administrador cambia la de otra cuenta, las demás sesiones abiertas de esa cuenta se cierran; la persona que cambió la suya conserva la sesión con una cookie nueva.
 * Cambiar solo el nombre, el avatar o el rol no cierra sesiones: el rol ya se lee de la base en cada petición.
 * 217 pruebas con PostgreSQL; se comprobó que las de cierre de sesión fallan si se quita la comparación.
-* El límite de intentos de inicio de sesión sigue siendo por correo. Uno por IP bloquearía a todos a la vez detrás de Cloudflare y Caddy, porque la API vería siempre la IP del proxy; queda pendiente hasta confirmar la cabecera de IP real.
 
 ### Colección de Postman
 * Nueva colección en `docs/postman/` con 45 peticiones y sus comprobaciones: registro, inicio y cierre de sesión, perfil, permisos de usuario normal, estudiantes (alta, edición, baja y errores), reportes, cuentas y rutas sin sesión.
@@ -374,3 +377,8 @@ El workflow copia el código a la carpeta del servidor y ejecuta `desplegar.sh a
 * Nuevo `POST /api/usuarios` para que un administrador cree cuentas, como usuario o administrador, con las mismas reglas que el registro.
 * Nuevo `GET /api/config`, público, para que la interfaz sepa si mostrar el registro y la demo.
 
+### Límite de intentos de login por IP
+* El bloqueo ya no es solo por correo. Hay tres límites en ventanas de 15 minutos: 10 fallos por combinación de correo e IP, `LOGIN_MAX_POR_IP` (30) por IP y `LOGIN_MAX_POR_CUENTA` (50) por correo desde cualquier IP.
+* Así un tercero que falla a propósito solo se bloquea a sí mismo y no a la dueña de la cuenta, y la fuerza bruta repartida entre muchas IPs sigue topada por el límite de la cuenta.
+* Nueva variable `CABECERA_IP_CLIENTE`: detrás de Cloudflare y Caddy la IP del socket es la del proxy, así que el operador indica la cabecera de confianza. Sin configurarla, el límite por IP no se aplica, para que los fallos de una persona no bloqueen a todos detrás del proxy, y una cabecera inventada por el visitante no cuenta.
+* Las pruebas se comprobaron una por una quitando cada límite: cada una falla cuando falta el suyo.

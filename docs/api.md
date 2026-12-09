@@ -33,7 +33,7 @@ Referencia de cada endpoint. La colección de Postman con casos felices y de err
 | 400 a 499 | `SOLICITUD_INVALIDA` | El cuerpo llegó con una codificación o un formato que no se puede leer. |
 | 502 | `RIESGO_NO_RESPONDE`, `RIESGO_ERROR` | El servicio de riesgo de abandono no respondió o devolvió un error. |
 | 503 | `RIESGO_NO_DISPONIBLE` | No hay `RIESGO_URL` configurada. |
-| 429 | `DEMASIADOS_INTENTOS` | Demasiados inicios de sesión fallidos para ese correo. |
+| 429 | `DEMASIADOS_INTENTOS` | Demasiados inicios de sesión fallidos desde esa IP, para ese correo o para esa combinación. |
 
 ## Salud
 
@@ -57,7 +57,7 @@ Público. Crea una cuenta con rol `usuario` e inicia sesión. Con `REGISTRO_ABIE
 `201 { "usuario": { id, nombre, email, rol, avatarSemilla, creadoEn } }`. Errores: `400 DATOS_INVALIDOS`, `409 EMAIL_DUPLICADO`.
 
 ### `POST /api/auth/login`
-Público. Cuerpo `{ "email", "password" }`. `200 { "usuario": {...} }` y cookie de sesión. Errores: `401 CREDENCIALES_INVALIDAS` (igual para un correo inexistente), `429 DEMASIADOS_INTENTOS` tras 10 fallos en 15 minutos para ese correo.
+Público. Cuerpo `{ "email", "password" }`. `200 { "usuario": {...} }` y cookie de sesión. Errores: `401 CREDENCIALES_INVALIDAS` (igual para un correo inexistente), `429 DEMASIADOS_INTENTOS` tras 10 fallos en 15 minutos para ese correo desde la misma IP, 30 desde una misma IP o 50 para ese correo desde cualquier IP.
 
 ### `POST /api/auth/logout`
 Público. `204`. Borra la cookie.

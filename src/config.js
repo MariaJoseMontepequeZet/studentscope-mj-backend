@@ -37,6 +37,9 @@ export function leerConfig(env = process.env) {
     demoReinicioMinutos: Math.max(5, numero(env.DEMO_REINICIO_MINUTOS, 60)),
     demoMaxEstudiantes: Math.max(1, numero(env.DEMO_MAX_ESTUDIANTES, 100)),
     demoSesionHoras: 2,
+    cabeceraIpCliente: env.CABECERA_IP_CLIENTE?.trim().toLowerCase() || null,
+    loginMaxPorIp: Math.max(1, numero(env.LOGIN_MAX_POR_IP, 30)),
+    loginMaxPorCuenta: Math.max(1, numero(env.LOGIN_MAX_POR_CUENTA, 50)),
     riesgoUrl: env.RIESGO_URL?.trim().replace(/\/+$/, '') || null
   };
 }
