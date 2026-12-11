@@ -47,6 +47,42 @@ export function crearServicioEstudiantes({ repositorio }) {
       return repositorio.listarCursos();
     },
 
+    async crearCurso(datos) {
+      return repositorio.crearCurso(datos);
+    },
+
+    async actualizarCurso(id, cambios) {
+      const curso = await repositorio.actualizarCurso(id, cambios);
+      if (!curso) throw new ErrorApi(404, 'CURSO_NO_ENCONTRADO', 'El curso no existe');
+      return curso;
+    },
+
+    async eliminarCurso(id) {
+      if (!(await repositorio.eliminarCurso(id))) {
+        throw new ErrorApi(404, 'CURSO_NO_ENCONTRADO', 'El curso no existe');
+      }
+    },
+
+    listarPlanes() {
+      return repositorio.listarPlanes();
+    },
+
+    async crearPlan(datos) {
+      return repositorio.crearPlan(datos);
+    },
+
+    async actualizarPlan(nombre, cambios) {
+      const plan = await repositorio.actualizarPlan(nombre, cambios);
+      if (!plan) throw new ErrorApi(404, 'PLAN_NO_ENCONTRADO', 'El plan no existe');
+      return plan;
+    },
+
+    async eliminarPlan(nombre) {
+      if (!(await repositorio.eliminarPlan(nombre))) {
+        throw new ErrorApi(404, 'PLAN_NO_ENCONTRADO', 'El plan no existe');
+      }
+    },
+
     async resumen() {
       const datos = await repositorio.resumen();
       return { ...datos, inactivos: datos.total - datos.activos };

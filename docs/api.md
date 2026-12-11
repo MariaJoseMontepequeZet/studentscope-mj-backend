@@ -24,8 +24,13 @@ Referencia de cada endpoint. La colección de Postman con casos felices y de err
 | 404 | `NO_ENCONTRADO` | La ruta no existe. |
 | 404 | `ESTUDIANTE_NO_ENCONTRADO` | El estudiante no existe. |
 | 404 | `USUARIO_NO_ENCONTRADO` | La cuenta no existe. |
+| 404 | `CURSO_NO_ENCONTRADO` | El curso no existe. |
+| 404 | `PLAN_NO_ENCONTRADO` | El plan no existe. |
 | 404 | `DEMO_NO_DISPONIBLE` | La demo está apagada en ese servidor. |
 | 409 | `EMAIL_DUPLICADO` | Ya existe una cuenta o un estudiante con ese correo. |
+| 409 | `CURSO_DUPLICADO`, `PLAN_DUPLICADO` | Ya existe un curso o un plan con ese nombre (sin distinguir mayúsculas en los planes). |
+| 409 | `CURSO_EN_USO` | Se intentó borrar un curso que tiene estudiantes. |
+| 409 | `PLAN_EN_USO` | Se intentó borrar un plan que tiene cursos o estudiantes. |
 | 409 | `ULTIMO_ADMINISTRADOR` | Se intentó degradar o eliminar al único administrador. |
 | 409 | `NO_AUTOELIMINAR` | Un administrador intentó eliminar su propia cuenta. |
 | 409 | `DEMO_LIMITE` | La cuenta de demostración llegó al tope de estudiantes. |
@@ -90,7 +95,7 @@ Acceso: administrador o demo. Una cuenta normal recibe `403 SIN_PERMISO`; sin se
 | `buscar` | Texto en nombre, apellido, nombre completo o correo (hasta 100). |
 | `ciudad` | Coincidencia exacta (hasta 60). |
 | `curso` | Identificador del curso. |
-| `plan` | `Básico`, `Estándar` o `Premium`. |
+| `plan` | Nombre de un plan. Uno que no existe devuelve la lista vacía. |
 | `estado` | `activo` o `inactivo`. |
 | `pagina` | Entero positivo. Por defecto 1. |
 | `limite` | De 1 a 100. Por defecto 12. |
@@ -108,7 +113,7 @@ Acceso: administrador o demo. Una cuenta normal recibe `403 SIN_PERMISO`; sin se
 | `email` | Correo válido, único sin distinguir mayúsculas. |
 | `ciudad` | Obligatoria, hasta 60 caracteres. |
 | `cursoId` | Identificador de un curso existente. |
-| `plan` | `Básico`, `Estándar` o `Premium`. |
+| `plan` | Nombre de un plan existente (ver `GET /api/planes`). |
 | `progreso` | Entero de 0 a 100. |
 | `fechaInscripcion` | `AAAA-MM-DD`, real, desde 2023-01-01 y no futura. |
 | `activo` | Verdadero o falso. Por defecto verdadero. |
@@ -129,11 +134,53 @@ Estima el riesgo de abandono con el [servicio de riesgo](../servicios/riesgo-aba
 ### `GET /api/cursos`
 Cualquier sesión. `200 { "cursos": [ { id, nombre, categoria, nivel, semanas, plan, precioUSD, instructor, descripcion, inscritos } ] }` con el número real de inscritos.
 
+### `GET /api/planes`
+Cualquier sesión. `200 { "planes": [ { nombre, precioUSD, cursos, estudiantes } ] }`, del más barato al más caro.
+
 ### `GET /api/resumen`
 Cualquier sesión. `200 { total, activos, inactivos, progresoPromedio, porCiudad: [ { ciudad, total } ] }`. Solo números agregados, sin datos personales.
 
 ### `GET /api/reportes`
 Administrador o demo. `200 { total, activos, completaron, progresoPromedio, ingresosUSD, porPlan, rangosProgreso, top, retencionPorcentaje }`: ingresos, completados, retención, estudiantes por plan, rangos de progreso y el Top 10.
+
+## Catálogo
+
+Cada academia arma su propio catálogo. Crear, editar y borrar cursos y planes es solo para administradores: un usuario normal y la demo reciben `403 SIN_PERMISO`. La demo restaura sus estudiantes, no el catálogo.
+
+### `POST /api/cursos`
+
+| Campo | Regla |
+| :--- | :--- |
+| `nombre` | Obligatorio, hasta 120 caracteres, único. |
+| `categoria` | Obligatoria, hasta 20 caracteres. Libre: las categorías de la pantalla salen de los cursos. |
+| `nivel` | `Básico`, `Intermedio` o `Avanzado`. |
+| `semanas` | Entero de 1 a 520. |
+| `plan` | Nombre de un plan existente. |
+| `instructor` | Obligatorio, hasta 100 caracteres. |
+| `descripcion` | Obligatoria, hasta 500 caracteres. |
+
+`201 { "curso": {...} }` con la misma forma que `GET /api/cursos`. Errores: `400 DATOS_INVALIDOS` (también si el plan no existe), `409 CURSO_DUPLICADO`.
+
+### `PATCH /api/cursos/:id`
+Edita solo los campos enviados, con las mismas reglas. `200 { "curso": {...} }`. Errores: `400`, `404 CURSO_NO_ENCONTRADO`, `409 CURSO_DUPLICADO`.
+
+### `DELETE /api/cursos/:id`
+`204`. Errores: `404 CURSO_NO_ENCONTRADO`, `409 CURSO_EN_USO` si tiene estudiantes.
+
+### `POST /api/planes`
+
+| Campo | Regla |
+| :--- | :--- |
+| `nombre` | Obligatorio, hasta 20 caracteres, único sin distinguir mayúsculas. |
+| `precioUSD` | Número mayor que 0 y hasta 999999.99, con dos decimales como máximo. Es el precio que cobra la academia por estudiante. |
+
+`201 { "plan": { nombre, precioUSD, cursos, estudiantes } }`. Errores: `400 DATOS_INVALIDOS`, `409 PLAN_DUPLICADO`.
+
+### `PATCH /api/planes/:nombre`
+Cambia el nombre, el precio o los dos. Un nombre nuevo pasa solo a sus cursos y estudiantes. El precio nuevo se refleja de inmediato en el monto de cada estudiante y en los ingresos de `GET /api/reportes`, porque el monto se calcula desde el plan. `200 { "plan": {...} }`. Errores: `400`, `404 PLAN_NO_ENCONTRADO`, `409 PLAN_DUPLICADO`.
+
+### `DELETE /api/planes/:nombre`
+`204`. Errores: `404 PLAN_NO_ENCONTRADO`, `409 PLAN_EN_USO` si tiene cursos o estudiantes.
 
 ## Cuentas
 

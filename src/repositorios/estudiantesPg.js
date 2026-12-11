@@ -57,6 +57,43 @@ function traducirError(error) {
   return error;
 }
 
+const COLUMNAS_CURSO = ['nombre', 'categoria', 'nivel', 'semanas', 'plan', 'instructor', 'descripcion'];
+
+// El mismo error de clave foránea significa cosas distintas según la operación:
+// al guardar un curso, que su plan no existe; al borrar, que el curso o el plan siguen en uso.
+function traducirErrorCatalogo(error, operacion) {
+  if (error?.code === CODIGO_DUPLICADO) {
+    if (operacion === 'guardar-curso') {
+      const mensaje = 'Ya existe un curso con ese nombre';
+      return new ErrorApi(409, 'CURSO_DUPLICADO', mensaje, { nombre: mensaje });
+    }
+    if (operacion === 'guardar-plan') {
+      const mensaje = 'Ya existe un plan con ese nombre';
+      return new ErrorApi(409, 'PLAN_DUPLICADO', mensaje, { nombre: mensaje });
+    }
+  }
+  if (error?.code === CODIGO_CLAVE_FORANEA) {
+    if (operacion === 'guardar-curso') {
+      return new ErrorApi(400, 'DATOS_INVALIDOS', 'Revisa los datos enviados', { plan: 'El plan no existe' });
+    }
+    if (operacion === 'eliminar-curso') {
+      return new ErrorApi(
+        409,
+        'CURSO_EN_USO',
+        'El curso tiene estudiantes inscritos: cámbialos de curso antes de borrarlo'
+      );
+    }
+    if (operacion === 'eliminar-plan') {
+      return new ErrorApi(
+        409,
+        'PLAN_EN_USO',
+        'El plan tiene cursos o estudiantes: cámbialos de plan antes de borrarlo'
+      );
+    }
+  }
+  return error;
+}
+
 function escaparComodines(texto) {
   return texto.replace(/[\\%_]/g, '\\$&');
 }
@@ -90,6 +127,50 @@ export function crearRepositorioEstudiantesPg(pool) {
   async function buscarPorId(id) {
     const { rows } = await pool.query(`${CONSULTA_BASE} WHERE e.id = $1`, [id]);
     return aEstudiante(rows[0]);
+  }
+
+  async function consultarCursos(id) {
+    const { rows } = await pool.query(
+      `SELECT c.id, c.nombre, c.categoria, c.nivel, c.semanas, c.plan, p.precio_usd::text AS precio_usd,
+              c.instructor, c.descripcion, count(e.id)::int AS inscritos
+       FROM cursos c
+       JOIN planes p ON p.nombre = c.plan
+       LEFT JOIN estudiantes e ON e.curso_id = c.id
+       ${id === undefined ? '' : 'WHERE c.id = $1'}
+       GROUP BY c.id, p.precio_usd
+       ORDER BY c.id`,
+      id === undefined ? [] : [id]
+    );
+    return rows.map((fila) => ({
+      id: Number(fila.id),
+      nombre: fila.nombre,
+      categoria: fila.categoria,
+      nivel: fila.nivel,
+      semanas: fila.semanas,
+      plan: fila.plan,
+      precioUSD: Number(fila.precio_usd),
+      instructor: fila.instructor,
+      descripcion: fila.descripcion,
+      inscritos: fila.inscritos
+    }));
+  }
+
+  async function consultarPlanes(nombre) {
+    const { rows } = await pool.query(
+      `SELECT p.nombre, p.precio_usd::text AS precio_usd,
+              (SELECT count(*)::int FROM cursos c WHERE c.plan = p.nombre) AS cursos,
+              (SELECT count(*)::int FROM estudiantes e WHERE e.plan = p.nombre) AS estudiantes
+       FROM planes p
+       ${nombre === undefined ? '' : 'WHERE p.nombre = $1'}
+       ORDER BY p.precio_usd, p.nombre`,
+      nombre === undefined ? [] : [nombre]
+    );
+    return rows.map((fila) => ({
+      nombre: fila.nombre,
+      precioUSD: Number(fila.precio_usd),
+      cursos: fila.cursos,
+      estudiantes: fila.estudiantes
+    }));
   }
 
   return {
@@ -160,27 +241,81 @@ export function crearRepositorioEstudiantesPg(pool) {
       return rowCount > 0;
     },
 
-    async listarCursos() {
-      const { rows } = await pool.query(`
-        SELECT c.id, c.nombre, c.categoria, c.nivel, c.semanas, c.plan, p.precio_usd::text AS precio_usd,
-               c.instructor, c.descripcion, count(e.id)::int AS inscritos
-        FROM cursos c
-        JOIN planes p ON p.nombre = c.plan
-        LEFT JOIN estudiantes e ON e.curso_id = c.id
-        GROUP BY c.id, p.precio_usd
-        ORDER BY c.id`);
-      return rows.map((fila) => ({
-        id: Number(fila.id),
-        nombre: fila.nombre,
-        categoria: fila.categoria,
-        nivel: fila.nivel,
-        semanas: fila.semanas,
-        plan: fila.plan,
-        precioUSD: Number(fila.precio_usd),
-        instructor: fila.instructor,
-        descripcion: fila.descripcion,
-        inscritos: fila.inscritos
-      }));
+    listarCursos() {
+      return consultarCursos();
+    },
+
+    async crearCurso(datos) {
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO cursos (nombre, categoria, nivel, semanas, plan, instructor, descripcion)
+           VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+          COLUMNAS_CURSO.map((columna) => datos[columna])
+        );
+        return (await consultarCursos(rows[0].id))[0];
+      } catch (error) {
+        throw traducirErrorCatalogo(error, 'guardar-curso');
+      }
+    },
+
+    async actualizarCurso(id, cambios) {
+      const presentes = COLUMNAS_CURSO.filter((columna) => cambios[columna] !== undefined);
+      if (presentes.length === 0) return (await consultarCursos(id))[0] ?? null;
+      const valores = presentes.map((columna) => cambios[columna]);
+      try {
+        const { rowCount } = await pool.query(
+          `UPDATE cursos SET ${presentes.map((columna, i) => `${columna} = $${i + 1}`).join(', ')}
+           WHERE id = $${valores.length + 1}`,
+          [...valores, id]
+        );
+        return rowCount === 0 ? null : (await consultarCursos(id))[0];
+      } catch (error) {
+        throw traducirErrorCatalogo(error, 'guardar-curso');
+      }
+    },
+
+    async eliminarCurso(id) {
+      try {
+        const { rowCount } = await pool.query('DELETE FROM cursos WHERE id = $1', [id]);
+        return rowCount > 0;
+      } catch (error) {
+        throw traducirErrorCatalogo(error, 'eliminar-curso');
+      }
+    },
+
+    listarPlanes() {
+      return consultarPlanes();
+    },
+
+    async crearPlan({ nombre, precioUSD }) {
+      try {
+        await pool.query('INSERT INTO planes (nombre, precio_usd) VALUES ($1, $2)', [nombre, precioUSD]);
+        return (await consultarPlanes(nombre))[0];
+      } catch (error) {
+        throw traducirErrorCatalogo(error, 'guardar-plan');
+      }
+    },
+
+    async actualizarPlan(nombre, cambios) {
+      const nuevoNombre = cambios.nombre ?? nombre;
+      try {
+        const { rowCount } = await pool.query(
+          'UPDATE planes SET nombre = $1, precio_usd = COALESCE($2, precio_usd) WHERE nombre = $3',
+          [nuevoNombre, cambios.precioUSD ?? null, nombre]
+        );
+        return rowCount === 0 ? null : (await consultarPlanes(nuevoNombre))[0];
+      } catch (error) {
+        throw traducirErrorCatalogo(error, 'guardar-plan');
+      }
+    },
+
+    async eliminarPlan(nombre) {
+      try {
+        const { rowCount } = await pool.query('DELETE FROM planes WHERE nombre = $1', [nombre]);
+        return rowCount > 0;
+      } catch (error) {
+        throw traducirErrorCatalogo(error, 'eliminar-plan');
+      }
     },
 
     async resumen() {
