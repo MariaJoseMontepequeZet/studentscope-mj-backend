@@ -118,8 +118,8 @@ Las migraciones están en `src/db/migraciones/` y se aplican solas al iniciar, c
 | Tabla | Contenido y reglas |
 | :--- | :--- |
 | `usuarios` | Cuentas. Correo único sin distinguir mayúsculas y rol `usuario` o `administrador`. |
-| `planes` | Los tres planes y su precio: Básico 29.99, Estándar 59.99 y Premium 99.99. El precio se lee de aquí; no se guarda en cada estudiante, así que nunca puede contradecir al plan. |
-| `cursos` | Catálogo de 30 cursos: categoría, nivel, semanas, plan, instructor y descripción. Nombre único. |
+| `planes` | Los planes de la academia y su precio. Se instalan tres de ejemplo (Básico 29.99, Estándar 59.99 y Premium 99.99) y el administrador los cambia desde la API. El precio se lee de aquí; no se guarda en cada estudiante, así que nunca puede contradecir al plan. |
+| `cursos` | Catálogo de la academia: categoría libre, nivel, semanas, plan, instructor y descripción. Nombre único. Se instalan 30 cursos de ejemplo que el administrador puede editar o reemplazar. |
 | `estudiantes` | Nombre, apellido, correo único sin distinguir mayúsculas, ciudad, curso, plan, progreso, fecha de inscripción y estado. |
 
 La propia base impone las reglas, además de la API:
@@ -127,7 +127,8 @@ La propia base impone las reglas, además de la API:
 * El progreso va de 0 a 100 y la fecha de inscripción no puede ser anterior al 2023-01-01. Que no sea futura lo valida la API, porque una restricción de la base no puede depender de la fecha actual.
 * Nombre, apellido y ciudad no pueden estar vacíos.
 * El plan y el curso de un estudiante deben existir.
-* Un curso con estudiantes no se puede eliminar (`ON DELETE RESTRICT`).
+* Un curso con estudiantes no se puede eliminar, ni un plan con cursos o estudiantes (`ON DELETE RESTRICT`).
+* Renombrar un plan actualiza solo sus cursos y estudiantes (`ON UPDATE CASCADE`).
 
 ### Datos de ejemplo
 
@@ -183,7 +184,10 @@ Pensada para incrustar la aplicación en un portafolio sin pedir registro. Se ac
 | PATCH | `/api/estudiantes/:id` | Administrador | Edita solo los campos enviados. |
 | DELETE | `/api/estudiantes/:id` | Administrador | Elimina un estudiante (`204`). |
 | GET | `/api/estudiantes/:id/riesgo` | Administrador | Estimación del riesgo de abandono de un estudiante, calculada por el [servicio de riesgo](servicios/riesgo-abandono/README.md). Responde `503` si no está configurado y `502` si no responde. |
-| GET | `/api/cursos` | Sesión | Catálogo de 30 cursos con el número real de inscritos. |
+| GET | `/api/cursos` | Sesión | Catálogo de cursos con el número real de inscritos. |
+| POST, PATCH, DELETE | `/api/cursos`, `/api/cursos/:id` | Administrador | Crea, edita o borra cursos del catálogo. |
+| GET | `/api/planes` | Sesión | Planes con su precio y cuántos cursos y estudiantes usan cada uno. |
+| POST, PATCH, DELETE | `/api/planes`, `/api/planes/:nombre` | Administrador | Crea, renombra, cambia el precio o borra planes. |
 | GET | `/api/resumen` | Sesión | Totales, activos, progreso promedio y estudiantes por ciudad. Solo números agregados, sin datos personales. |
 | GET | `/api/reportes` | Administrador | Ingresos, completados, retención, estudiantes por plan, rangos de progreso y Top 10. |
 | GET | `/api/usuarios` | Administrador | Lista las cuentas. |
@@ -216,7 +220,7 @@ Todo lo que contiene datos personales de estudiantes es **solo para administrado
 | Parámetro | Descripción |
 | :--- | :--- |
 | `buscar` | Texto en nombre, apellido, nombre completo o correo, sin distinguir mayúsculas. Los comodines `%` y `_` se buscan como texto. |
-| `ciudad`, `plan` | Coincidencia exacta. El plan debe ser Básico, Estándar o Premium. |
+| `ciudad`, `plan` | Coincidencia exacta. Un plan que no existe devuelve la lista vacía. |
 | `curso` | Identificador del curso (el de `/api/cursos`). |
 | `estado` | `activo` o `inactivo`. |
 | `pagina`, `limite` | Página (desde 1) y tamaño (por defecto 12, máximo 100). |
@@ -382,3 +386,9 @@ El workflow copia el código a la carpeta del servidor y ejecuta `desplegar.sh a
 * Así un tercero que falla a propósito solo se bloquea a sí mismo y no a la dueña de la cuenta, y la fuerza bruta repartida entre muchas IPs sigue topada por el límite de la cuenta.
 * Nueva variable `CABECERA_IP_CLIENTE`: detrás de Cloudflare y Caddy la IP del socket es la del proxy, así que el operador indica la cabecera de confianza. Sin configurarla, el límite por IP no se aplica, para que los fallos de una persona no bloqueen a todos detrás del proxy, y una cabecera inventada por el visitante no cuenta.
 * Las pruebas se comprobaron una por una quitando cada límite: cada una falla cuando falta el suyo.
+
+### Catálogo propio de cada academia
+* Nueva migración `007_catalogo_editable.sql`: la categoría de un curso es libre, los planes no tienen nombres fijos y renombrar un plan pasa a sus cursos y estudiantes.
+* Nuevos `POST`, `PATCH` y `DELETE` en `/api/cursos` y `/api/planes`, solo para administradores, y `GET /api/planes` con cuántos cursos y estudiantes usa cada plan.
+* El plan de un estudiante ya no se compara con una lista fija: lo decide la base. Un precio nuevo cambia al instante el monto de los estudiantes y los ingresos de los reportes.
+* 16 pruebas nuevas de la API del catálogo; 289 pruebas con PostgreSQL en total.
