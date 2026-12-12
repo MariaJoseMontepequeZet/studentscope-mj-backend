@@ -1,7 +1,6 @@
 import { ErrorApi } from './errores.js';
 import { ID_MAXIMO, errorEmail, errorNombre, normalizarEmail } from './validacion.js';
 
-export const PLANES = ['Básico', 'Estándar', 'Premium'];
 export const FECHA_MINIMA = '2023-01-01';
 
 const LIMITE_POR_DEFECTO = 12;
@@ -53,8 +52,11 @@ function errorTexto(valor, articulo, nombre, maximo) {
   return null;
 }
 
+// Los planes los define cada academia: aquí solo se revisa la forma.
+// Si el plan no existe, la base lo rechaza y la API responde "El plan no existe".
 function errorPlan(valor) {
-  return PLANES.includes(valor) ? null : `El plan debe ser uno de: ${PLANES.join(', ')}`;
+  if (typeof valor !== 'string' || valor.trim().length === 0) return 'El plan es obligatorio';
+  return valor.length > 20 ? 'El plan no puede superar 20 caracteres' : null;
 }
 
 function errorProgreso(valor) {

@@ -79,7 +79,7 @@ if (!urlPruebas) {
       assert.equal(rows[0].nombre, 'Desarrollo Web');
     });
 
-    test('la base rechaza un curso repetido, una categoria o un nivel invalidos', async () => {
+    test('la base rechaza un curso repetido, una categoria vacia o un nivel invalido', async () => {
       await dentroDeTransaccion(async (cliente) => {
         await assert.rejects(
           cliente.query(
@@ -93,8 +93,9 @@ if (!urlPruebas) {
         await assert.rejects(
           cliente.query(
             `INSERT INTO cursos (nombre, categoria, nivel, semanas, plan, instructor, descripcion)
-             VALUES ('Otro', 'cocina', 'Básico', 4, 'Básico', 'X', 'Y')`
-          )
+             VALUES ('Otro', '   ', 'Básico', 4, 'Básico', 'X', 'Y')`
+          ),
+          /cursos_categoria_check/
         );
       });
       await dentroDeTransaccion(async (cliente) => {

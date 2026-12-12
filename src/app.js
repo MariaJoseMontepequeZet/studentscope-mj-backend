@@ -5,6 +5,7 @@ import { crearLimiteIntentos } from './middleware/limiteIntentos.js';
 import { sinCache, verificarOrigen } from './middleware/origen.js';
 import { crearRequiereSesion } from './middleware/sesion.js';
 import { crearRutasAuth } from './rutas/auth.js';
+import { crearRutasCatalogo } from './rutas/catalogo.js';
 import { crearRutasEstudiantes, crearRutasPanel } from './rutas/estudiantes.js';
 import { crearRutasUsuarios } from './rutas/usuarios.js';
 import { crearServicioCuentas } from './servicios/cuentas.js';
@@ -58,6 +59,7 @@ export function crearApp({
   app.use('/api/usuarios', crearRutasUsuarios({ servicio, requiereSesion, config }));
   app.use('/api/estudiantes', crearRutasEstudiantes({ servicio: servicioEstudiantes, requiereSesion, ahora, config, clienteRiesgo }));
   app.use('/api', crearRutasPanel({ servicio: servicioEstudiantes, requiereSesion }));
+  app.use('/api', crearRutasCatalogo({ servicio: servicioEstudiantes, requiereSesion }));
 
   app.use((req, res, next) => next(new ErrorApi(404, 'NO_ENCONTRADO', 'No encontrado')));
   app.use(manejarErrores(registrarError));

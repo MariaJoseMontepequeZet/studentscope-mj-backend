@@ -143,7 +143,7 @@ describe('validacion antes de tocar la base', () => {
 
   test('un cuerpo invalido responde 400 con los campos y no consulta la base', async () => {
     falso.llamadas.length = 0;
-    const respuesta = await admin.post('/api/estudiantes', { ...VALIDO, progreso: 150, plan: 'X', email: 'mal' });
+    const respuesta = await admin.post('/api/estudiantes', { ...VALIDO, progreso: 150, plan: '', email: 'mal' });
 
     assert.equal(respuesta.estado, 400);
     assert.equal(respuesta.cuerpo.codigo, 'DATOS_INVALIDOS');
@@ -159,7 +159,7 @@ describe('validacion antes de tocar la base', () => {
   test('los filtros y los ids invalidos responden 400', async () => {
     assert.equal((await admin.get('/api/estudiantes?pagina=0')).estado, 400);
     assert.equal((await admin.get('/api/estudiantes?limite=500')).estado, 400);
-    assert.equal((await admin.get('/api/estudiantes?plan=Platino')).estado, 400);
+    assert.equal((await admin.get(`/api/estudiantes?plan=${'x'.repeat(21)}`)).estado, 400);
     assert.equal((await admin.get('/api/estudiantes/abc')).estado, 400);
     assert.equal((await admin.patch('/api/estudiantes/-1', { progreso: 1 })).estado, 400);
     assert.equal((await admin.delete('/api/estudiantes/0')).estado, 400);

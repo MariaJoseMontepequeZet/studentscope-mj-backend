@@ -87,9 +87,10 @@ describe('estudiante nuevo', () => {
     });
   });
 
-  test('el plan debe ser uno de los tres oficiales', () => {
-    assert.ok(camposDelError(() => validarEstudianteNuevo({ ...VALIDO, plan: 'Platino' }, CONTEXTO)).plan);
-    assert.ok(camposDelError(() => validarEstudianteNuevo({ ...VALIDO, plan: 'premium' }, CONTEXTO)).plan);
+  test('el plan es obligatorio y corto (si existe lo decide la base)', () => {
+    assert.ok(camposDelError(() => validarEstudianteNuevo({ ...VALIDO, plan: '' }, CONTEXTO)).plan);
+    assert.ok(camposDelError(() => validarEstudianteNuevo({ ...VALIDO, plan: 'x'.repeat(21) }, CONTEXTO)).plan);
+    assert.ok(camposDelError(() => validarEstudianteNuevo({ ...VALIDO, plan: 5 }, CONTEXTO)).plan);
   });
 
   test('el curso debe ser un entero positivo', () => {
@@ -133,7 +134,7 @@ describe('cambios de un estudiante', () => {
 
   test('valida cada campo enviado', () => {
     const campos = camposDelError(() =>
-      validarCambiosEstudiante({ progreso: 200, plan: 'X', fechaInscripcion: '2099-01-01' }, CONTEXTO)
+      validarCambiosEstudiante({ progreso: 200, plan: '', fechaInscripcion: '2099-01-01' }, CONTEXTO)
     );
 
     assert.deepEqual(Object.keys(campos).sort(), ['fechaInscripcion', 'plan', 'progreso']);
@@ -169,7 +170,7 @@ describe('filtros del listado', () => {
 
   test('rechaza valores invalidos', () => {
     const campos = camposDelError(() =>
-      validarFiltros({ plan: 'X', curso: 'abc', estado: 'otro', pagina: '0', limite: '101' })
+      validarFiltros({ plan: 'x'.repeat(21), curso: 'abc', estado: 'otro', pagina: '0', limite: '101' })
     );
 
     assert.deepEqual(Object.keys(campos).sort(), ['curso', 'estado', 'limite', 'pagina', 'plan']);
